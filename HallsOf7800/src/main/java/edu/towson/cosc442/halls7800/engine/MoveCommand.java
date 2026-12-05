@@ -42,13 +42,8 @@ public record MoveCommand(Direction direction) implements Command {
         Player player = session.player();
         Floor floor = session.floor();
         int cost = player.actionCost();
-        Direction actual = direction;
-        boolean stumbled = false;
-        if (player.effects().has(EffectType.CONFUSED)
-                && session.rng(RandomStream.EFFECTS).percent(MonsterAi.CONFUSED_PERCENT)) {
-            actual = Direction.values()[session.rng(RandomStream.EFFECTS).nextInt(Direction.values().length)];
-            stumbled = actual != direction;
-        }
+        Direction actual = actualDirection(player, session);
+        boolean stumbled = actual != direction;
 
         Position from = player.position();
         Position target = from.step(actual);
@@ -65,14 +60,34 @@ public record MoveCommand(Direction direction) implements Command {
         }
         Monster monster = session.monsterAt(target);
         if (monster != null) {
-            if (!floor.canStep(from, actual, false)) {
-                return stumbled ? CommandResult.acted(cost, "You stumble about in confusion.")
-                        : CommandResult.rejected("You can't reach " + monster.object() + " from here.");
-            }
-            Combat.attack(session, player, monster, false);
-            return CommandResult.acted(player.attackCost());
+            return attackMonster(session, player, monster, floor, from, actual, cost, stumbled);
         }
 
+        return handleTerrain(session, player, floor, from, target, actual, cost, stumbled);
+    }
+
+    private Direction actualDirection(Player player, GameSession session) {
+        if (player.effects().has(EffectType.CONFUSED)
+                && session.rng(RandomStream.EFFECTS).percent(MonsterAi.CONFUSED_PERCENT)) {
+            return Direction.values()[session.rng(RandomStream.EFFECTS).nextInt(Direction.values().length)];
+        }
+        return direction;
+    }
+
+    private static CommandResult attackMonster(GameSession session, Player player, Monster monster,
+                                               Floor floor, Position from, Direction actual,
+                                               int cost, boolean stumbled) {
+        if (!floor.canStep(from, actual, false)) {
+            return stumbled ? CommandResult.acted(cost, "You stumble about in confusion.")
+                    : CommandResult.rejected("You can't reach " + monster.object() + " from here.");
+        }
+        Combat.attack(session, player, monster, false);
+        return CommandResult.acted(player.attackCost());
+    }
+
+    private static CommandResult handleTerrain(GameSession session, Player player, Floor floor,
+                                               Position from, Position target, Direction actual,
+                                               int cost, boolean stumbled) {
         if (!floor.isInBounds(target)) {
             return CommandResult.rejected("You can't go that way.");
         }

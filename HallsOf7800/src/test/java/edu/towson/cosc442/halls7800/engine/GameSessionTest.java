@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
 import edu.towson.cosc442.halls7800.item.Gold;
+import edu.towson.cosc442.halls7800.util.RandomStream;
+import edu.towson.cosc442.halls7800.util.ScriptedRng;
 import edu.towson.cosc442.halls7800.world.Direction;
 import edu.towson.cosc442.halls7800.world.Position;
 import edu.towson.cosc442.halls7800.world.Terrain;
@@ -46,6 +49,18 @@ class GameSessionTest {
 
         assertEquals(Terrain.DOOR_OPEN, game.floor().terrainAt(new Position(3, 1)));
         assertEquals(new Position(2, 1), game.player().position());
+    }
+
+    @Test
+    void confusedMovementKeepsTheSelectedDirectionAndStumbleMessage() {
+        game.player().effects().apply(EffectType.CONFUSED, 2, 0);
+        game.setRng(RandomStream.EFFECTS, new ScriptedRng(0, Direction.WEST.ordinal()));
+
+        CommandResult result = new MoveCommand(Direction.EAST).execute(game);
+
+        assertTrue(result.performed());
+        assertEquals("You stumble into the wall.", result.message());
+        assertEquals(new Position(1, 1), game.player().position());
     }
 
     @Test
