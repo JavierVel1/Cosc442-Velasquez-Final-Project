@@ -125,6 +125,29 @@ class MonsterAiTest {
         assertTrue(game.player().hp() < playerHp);
     }
 
+    @Test
+    void huntingMonsterPrioritizesAdjacentPlayerOverAdjacentCompanion() {
+        GameSession game = game("#########",
+                "#.......#",
+                "#.@.....#",
+                "#.......#",
+                "#########");
+        assertTrue(game.recruitCompanion());
+        Companion companion = game.companion();
+        companion.setPosition(new Position(3, 3));
+        Monster monster = new Monster(MonsterType.MUTANT, new Position(3, 2), false);
+        monster.setState(Monster.State.HUNTING);
+        game.addMonster(monster);
+        game.setRng(RandomStream.COMBAT, new ScriptedRng(0, 99, 0, 0));
+        int playerHp = game.player().hp();
+        int companionHp = companion.hp();
+
+        MonsterAi.takeTurn(monster, game);
+
+        assertTrue(game.player().hp() < playerHp);
+        assertEquals(companionHp, companion.hp());
+    }
+
     private static GameSession game(String... layout) {
         return new GameSession(12L, new FixedFloorSource().add("Test Room", layout), "Tester");
     }

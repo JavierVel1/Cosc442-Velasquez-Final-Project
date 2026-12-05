@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.towson.cosc442.halls7800.engine.GameSession;
+import edu.towson.cosc442.halls7800.engine.StairsCommand;
 import edu.towson.cosc442.halls7800.entity.MonsterType;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
+import edu.towson.cosc442.halls7800.gen.TutorialFloorSource;
 import org.junit.jupiter.api.Test;
 
 class AchievementTrackerTest {
@@ -47,5 +49,18 @@ class AchievementTrackerTest {
         potionUser.achievements().onBossDefeated(potionUser);
 
         assertFalse(potionUser.achievements().earned().contains(Achievement.CLEAN_CODE));
+    }
+
+    @Test
+    void tutorialVictoryAwardsOrientationWithoutRegularRunAchievements() {
+        GameSession game = new GameSession(TutorialFloorSource.SEED, new TutorialFloorSource(), "Tester");
+        game.player().setPosition(game.floor().exit());
+
+        game.submit(StairsCommand.descend());
+        game.achievements().check(game);
+
+        assertTrue(game.achievements().earned().contains(Achievement.ORIENTATION));
+        assertFalse(game.achievements().earned().contains(Achievement.COMMENCEMENT));
+        assertFalse(game.achievements().earned().contains(Achievement.HELLO_WORLD));
     }
 }

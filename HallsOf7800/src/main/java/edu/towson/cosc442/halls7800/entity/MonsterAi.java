@@ -186,24 +186,52 @@ public final class MonsterAi {
         Position here = monster.position();
         int distance = here.distanceTo(player.position());
 
-        if (seesPlayer && distance == 1 && canStrike(floor, here, player.position())) {
-            Combat.attack(session, monster, player, false);
+        if (attackAdjacentPlayer(monster, session, player, floor, here, distance, seesPlayer)) {
             return;
         }
-        Companion doc = session.companion();
-        if (doc != null && here.isAdjacentTo(doc.position()) && canStrike(floor, here, doc.position())) {
-            Combat.attack(session, monster, doc, false);
+        if (attackAdjacentCompanion(monster, session, floor, here)) {
             return;
         }
-        if (seesPlayer && monster.type().has(MonsterTrait.RANGED) && distance > 1
-                && distance <= monster.type().range()) {
-            Combat.attack(session, monster, player, true);
+        if (attackRangedPlayer(monster, session, distance, seesPlayer)) {
             return;
         }
         if (randomlyStumbles(monster, rng)) {
             stepRandomly(monster, session, rng);
             return;
         }
+        pursueLastKnownPosition(monster, session, here, seesPlayer);
+    }
+
+    private static boolean attackAdjacentPlayer(Monster monster, GameSession session, Player player, Floor floor,
+            Position here, int distance, boolean seesPlayer) {
+        if (seesPlayer && distance == 1 && canStrike(floor, here, player.position())) {
+            Combat.attack(session, monster, player, false);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean attackAdjacentCompanion(Monster monster, GameSession session, Floor floor, Position here) {
+        Companion doc = session.companion();
+        if (doc == null || !here.isAdjacentTo(doc.position()) || !canStrike(floor, here, doc.position())) {
+            return false;
+        }
+        Combat.attack(session, monster, doc, false);
+        return true;
+    }
+
+    private static boolean attackRangedPlayer(Monster monster, GameSession session, int distance, boolean seesPlayer) {
+        Player player = session.player();
+        if (seesPlayer && monster.type().has(MonsterTrait.RANGED) && distance > 1
+                && distance <= monster.type().range()) {
+            Combat.attack(session, monster, player, true);
+            return true;
+        }
+        return false;
+    }
+
+    private static void pursueLastKnownPosition(Monster monster, GameSession session, Position here,
+            boolean seesPlayer) {
         Position target = monster.lastKnownPlayerPosition();
         if (target == null) {
             monster.setState(Monster.State.WANDERING);

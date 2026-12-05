@@ -59,14 +59,26 @@ public class AchievementTracker {
      * @param session the game
      */
     public void check(GameSession session) {
-        RunStats stats = session.stats();
         if (session.isTutorial()) {
-            if (session.phase() == GamePhase.VICTORY) {
-                unlock(session, Achievement.ORIENTATION);
-            }
+            checkTutorial(session);
             return;
         }
-        Map<MonsterType, Integer> kills = stats.killsByType();
+
+        Map<MonsterType, Integer> kills = session.stats().killsByType();
+        checkKillAchievements(session, kills);
+        checkPlayerProgressAchievements(session);
+        checkQuestAchievements(session);
+        checkVictoryAchievements(session);
+    }
+
+    private void checkTutorial(GameSession session) {
+        if (session.phase() == GamePhase.VICTORY) {
+            unlock(session, Achievement.ORIENTATION);
+        }
+    }
+
+    private void checkKillAchievements(GameSession session, Map<MonsterType, Integer> kills) {
+        RunStats stats = session.stats();
         if (stats.totalKills() >= 1) {
             unlock(session, Achievement.HELLO_WORLD);
         }
@@ -82,6 +94,10 @@ public class AchievementTracker {
         if (kills.containsKey(MonsterType.ZERO_DAY_WYRM)) {
             unlock(session, Achievement.PATCH_TUESDAY);
         }
+    }
+
+    private void checkPlayerProgressAchievements(GameSession session) {
+        RunStats stats = session.stats();
         if (session.player().gold() >= TUITION_GOLD) {
             unlock(session, Achievement.TUITION_PAID);
         }
@@ -94,11 +110,17 @@ public class AchievementTracker {
         if (session.identification().knownPotions().size() == Potion.Kind.values().length) {
             unlock(session, Achievement.FULL_COVERAGE);
         }
+    }
+
+    private void checkQuestAchievements(GameSession session) {
         checkQuest(session, Quest.Id.LOST_REQUIREMENTS, Achievement.REQUIREMENTS_MET);
         checkQuest(session, Quest.Id.MUTATION_TRIAL, Achievement.MUTATION_SCORE);
         checkQuest(session, Quest.Id.CARTOGRAPHY, Achievement.LEVEL_DESIGNER);
         checkQuest(session, Quest.Id.SECURE_VAULTS, Achievement.SECURE_BY_DESIGN);
         checkQuest(session, Quest.Id.TRANSLATION, Achievement.POLYGLOT);
+    }
+
+    private void checkVictoryAchievements(GameSession session) {
         if (session.phase() == GamePhase.VICTORY) {
             unlock(session, Achievement.COMMENCEMENT);
             if (session.difficulty() == Difficulty.GRADUATE) {

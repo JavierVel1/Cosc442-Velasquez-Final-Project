@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.towson.cosc442.halls7800.effect.EffectType;
+import edu.towson.cosc442.halls7800.entity.Monster;
+import edu.towson.cosc442.halls7800.entity.MonsterType;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
+import edu.towson.cosc442.halls7800.progression.Achievement;
 import edu.towson.cosc442.halls7800.item.Gold;
 import edu.towson.cosc442.halls7800.util.RandomStream;
 import edu.towson.cosc442.halls7800.util.ScriptedRng;
@@ -115,5 +118,44 @@ class GameSessionTest {
         assertTrue(result.performed());
         assertEquals(1, game.depth());
         assertEquals("Below", game.floor().name());
+    }
+
+    @Test
+    void uncreditedMonsterDefeatDropsStolenGoldWithoutAwardingPlayerKill() {
+        Position position = new Position(2, 1);
+        Monster monster = new Monster(MonsterType.GIANT_RAT, position, false);
+        monster.setStolenGold(11);
+        game.addMonster(monster);
+
+        game.killMonster(monster, null);
+
+        assertFalse(game.monsters().contains(monster));
+        assertEquals(11, game.itemsAt(position).get(0).quantity());
+        assertEquals(0, game.stats().totalKills());
+        assertTrue(game.messages().lastText().contains("collapse"));
+    }
+
+    @Test
+    void playerDefeatRecordsKillAndAwardsExperience() {
+        Monster monster = new Monster(MonsterType.OFF_BY_ONE_GOBLIN, new Position(2, 1), false);
+        game.addMonster(monster);
+        int experience = game.player().experience();
+
+        game.killMonster(monster, game.player());
+
+        assertEquals(1, game.stats().totalKills());
+        assertEquals(1, game.player().kills());
+        assertTrue(game.player().experience() > experience);
+    }
+
+    @Test
+    void bossDefeatRecordsBossAndAwardsPotionlessAchievement() {
+        Monster boss = new Monster(MonsterType.SPAGHETTI_HYDRA, new Position(2, 1), false);
+        game.addMonster(boss);
+
+        game.killMonster(boss, null);
+
+        assertEquals(1, game.stats().bossesDefeated());
+        assertTrue(game.achievements().earned().contains(Achievement.CLEAN_CODE));
     }
 }

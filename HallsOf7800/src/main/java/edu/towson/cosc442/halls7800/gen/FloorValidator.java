@@ -38,35 +38,54 @@ public class FloorValidator {
             problems.add("entrance is not an up staircase");
             return problems;
         }
+
+        checkExitTerrain(floor, needsExit, problems);
+        checkBorder(floor, problems);
+        Set<Position> reachable = Pathfinder.reachableFrom(floor, entrance, true);
+        checkExitReachability(floor, needsExit, reachable, problems);
+        checkReachableRooms(floor, reachable, problems);
+        checkOpenArea(floor, problems);
+        return problems;
+    }
+
+    private static void checkExitTerrain(Floor floor, boolean needsExit, List<String> problems) {
         if (needsExit && (floor.exit() == null || floor.terrainAt(floor.exit()) != Terrain.STAIRS_DOWN)) {
             problems.add("exit is not a down staircase");
         }
-        checkBorder(floor, problems);
+    }
 
-        Set<Position> reachable = Pathfinder.reachableFrom(floor, entrance, true);
+    private static void checkExitReachability(Floor floor, boolean needsExit, Set<Position> reachable,
+            List<String> problems) {
         if (needsExit && floor.exit() != null && !reachable.contains(floor.exit())) {
             problems.add("exit is unreachable from entrance");
         }
+    }
+
+    private static void checkReachableRooms(Floor floor, Set<Position> reachable, List<String> problems) {
         for (Room room : floor.rooms()) {
             if (room.role() == Room.Role.VAULT || room.role() == Room.Role.HIDDEN) {
                 continue;
             }
-            boolean anyReachable = false;
-            for (Position p : room.interior()) {
-                if (reachable.contains(p)) {
-                    anyReachable = true;
-                    break;
-                }
-            }
-            if (!anyReachable) {
+            if (!hasReachableInterior(room, reachable)) {
                 problems.add("room " + room.id() + " is unreachable");
             }
         }
+    }
+
+    private static boolean hasReachableInterior(Room room, Set<Position> reachable) {
+        for (Position position : room.interior()) {
+            if (reachable.contains(position)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkOpenArea(Floor floor, List<String> problems) {
         int open = floor.passablePositions().size();
         if (open < MIN_OPEN_FRACTION * floor.width() * floor.height()) {
             problems.add("only " + open + " open tiles");
         }
-        return problems;
     }
 
     private static void checkBorder(Floor floor, List<String> problems) {
