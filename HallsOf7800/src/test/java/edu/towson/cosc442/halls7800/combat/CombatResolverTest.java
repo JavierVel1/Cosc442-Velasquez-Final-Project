@@ -1,8 +1,11 @@
 package edu.towson.cosc442.halls7800.combat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import edu.towson.cosc442.halls7800.combat.AttackProfile;
+import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.entity.Monster;
 import edu.towson.cosc442.halls7800.entity.MonsterType;
 import edu.towson.cosc442.halls7800.entity.Player;
@@ -25,5 +28,48 @@ class CombatResolverTest {
         assertTrue(result.hit());
         assertEquals(3, result.damage());
         assertEquals(MonsterType.OFF_BY_ONE_GOBLIN.maxHp() - 3, goblin.hp());
+    }
+
+    @Test
+    void hitChanceIsClampedAtItsMinimumAndMaximum() {
+        assertEquals(CombatResolver.MIN_HIT_PERCENT, CombatResolver.hitChance(-100, 100));
+        assertEquals(CombatResolver.MAX_HIT_PERCENT, CombatResolver.hitChance(100, -100));
+    }
+
+    @Test
+    void missedAttackDoesNotChangeDefenderHealth() {
+        AttackProfile attack = AttackProfile.basic(-100, 5, 5, 0, "hit");
+        int hp = goblin.hp();
+
+        AttackResult result = CombatResolver.resolve(player, goblin, attack, new ScriptedRng(99));
+
+        assertFalse(result.hit());
+        assertEquals(hp, goblin.hp());
+    }
+
+    @Test
+    void sleepingDefenderIsAutomaticallyHitAndCriticallyDamaged() {
+        Monster sleeping = new Monster(MonsterType.OFF_BY_ONE_GOBLIN, new Position(2, 1), true);
+        AttackProfile attack = AttackProfile.basic(0, 4, 4, 0, "hit");
+
+        AttackResult result = CombatResolver.resolve(player, sleeping, attack, new ScriptedRng(0));
+
+        assertTrue(result.hit());
+        assertTrue(result.critical());
+        assertEquals(6, result.damage());
+    }
+
+    @Test
+    void shieldAbsorbsDamageBeforeItReachesHealth() {
+        Player defender = new Player("Defender", new Position(2, 1));
+        defender.effects().apply(EffectType.SHIELDED, 2, 5);
+        AttackProfile attack = AttackProfile.basic(100, 5, 5, 0, "hit");
+
+        AttackResult result = CombatResolver.resolve(player, defender, attack, new ScriptedRng(0, 99, 0));
+
+        assertEquals(5, result.absorbed());
+        assertEquals(0, result.damage());
+        assertEquals(defender.maxHp(), defender.hp());
+        assertFalse(defender.effects().has(EffectType.SHIELDED));
     }
 }
