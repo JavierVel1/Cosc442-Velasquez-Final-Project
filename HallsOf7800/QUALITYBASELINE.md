@@ -19,7 +19,11 @@ Asked Copilot for 5 Improvement
 4. Gate on-hit effects on damage that gets past the shield
 5. Count quest-item quantities, not stacks
 
+
+Some of the High complexity scores
 1.	GameView input handling — keyPressed has Sonar cognitive complexity 30 (threshold: 15). It handles many unrelated input states, making changes prone to regressions.
 2.	GameView map rendering — drawMap scores 34. Its nested rendering and visibility logic is difficult to follow and test.
 3.	Movement behavior — MoveCommand.execute scores 24. It combines movement, combat, dialogue, doors, and terrain interactions, so edge cases can be easy to miss.
+
+
 
