@@ -30,7 +30,7 @@ class ConversationsTest {
         Quest quest = game.quests().get(Quest.Id.LOST_REQUIREMENTS);
         assertEquals(Quest.State.ACTIVE, quest.state());
         game.player().inventory().add(new QuestItem(QuestItem.Kind.REQUIREMENTS_PAGE, 3));
-        quest.setProgress(3);
+        game.quests().update(game);
 
         String response = Conversations.talk(game, archivist);
 
