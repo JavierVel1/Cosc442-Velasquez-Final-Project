@@ -2,9 +2,11 @@ package edu.towson.cosc442.halls7800.combat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.towson.cosc442.halls7800.combat.AttackProfile;
+import edu.towson.cosc442.halls7800.combat.DamageType;
 import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.entity.Monster;
 import edu.towson.cosc442.halls7800.entity.MonsterType;
@@ -71,5 +73,37 @@ class CombatResolverTest {
         assertEquals(0, result.damage());
         assertEquals(defender.maxHp(), defender.hp());
         assertFalse(defender.effects().has(EffectType.SHIELDED));
+    }
+
+    @Test
+    void fullyAbsorbedPoisonAttackDoesNotInflictPoison() {
+        Player defender = new Player("Defender", new Position(2, 1));
+        defender.effects().apply(EffectType.SHIELDED, 2, 6);
+        AttackProfile poisonBite = new AttackProfile(100, 6, 6, DamageType.PHYSICAL, 0,
+                EffectType.POISONED, 100, 4, 1, "bite");
+
+        AttackResult result = CombatResolver.resolve(player, defender, poisonBite,
+                new ScriptedRng(0, 99, 0));
+
+        assertEquals(6, result.absorbed());
+        assertEquals(0, result.damage());
+        assertNull(result.inflicted());
+        assertFalse(defender.effects().has(EffectType.POISONED));
+    }
+
+    @Test
+    void poisonAttackStillInflictsPoisonWhenDamagePassesThroughShield() {
+        Player defender = new Player("Defender", new Position(2, 1));
+        defender.effects().apply(EffectType.SHIELDED, 2, 5);
+        AttackProfile poisonBite = new AttackProfile(100, 6, 6, DamageType.PHYSICAL, 0,
+                EffectType.POISONED, 100, 4, 1, "bite");
+
+        AttackResult result = CombatResolver.resolve(player, defender, poisonBite,
+                new ScriptedRng(0, 99, 0, 0));
+
+        assertEquals(5, result.absorbed());
+        assertEquals(1, result.damage());
+        assertEquals(EffectType.POISONED, result.inflicted());
+        assertTrue(defender.effects().has(EffectType.POISONED));
     }
 }
