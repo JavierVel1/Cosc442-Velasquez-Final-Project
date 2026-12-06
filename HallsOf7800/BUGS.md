@@ -34,7 +34,7 @@ I just paid for nothing.
 
 I think buying a healing potion with a full pack worked fine a bit earlier, so maybe it's only
 some items?
-
+ 
 ---
 
 ## 3. Archivist only counts one requirements page
