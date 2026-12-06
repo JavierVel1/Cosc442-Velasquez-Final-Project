@@ -6,9 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.towson.cosc442.halls7800.engine.GameSession;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
+import edu.towson.cosc442.halls7800.item.Armor;
 import edu.towson.cosc442.halls7800.item.Food;
+import edu.towson.cosc442.halls7800.item.Inventory;
+import edu.towson.cosc442.halls7800.item.Potion;
 import edu.towson.cosc442.halls7800.item.QuestItem;
 import edu.towson.cosc442.halls7800.item.Scroll;
+import edu.towson.cosc442.halls7800.item.Weapon;
 import org.junit.jupiter.api.Test;
 
 class ShopTest {
@@ -56,6 +60,57 @@ class ShopTest {
         assertTrue(result.contains("Come back"));
         assertEquals(0, game.player().gold());
         assertEquals(stockSize, game.shop().stock().size());
+    }
+
+    @Test
+    void fullPackArmorPurchaseLeavesGoldAndStockUnchanged() {
+        GameSession game = newGame();
+        Armor armor = (Armor) game.shop().stock().get(10);
+        int price = Shop.buyPrice(armor);
+        Inventory inventory = game.player().inventory();
+        game.player().addGold(price);
+        while (!inventory.isFull()) {
+            assertTrue(inventory.add(new Weapon(Weapon.Kind.DAGGER, 0, true)));
+        }
+        game.openShop();
+
+        String result = game.buy(10);
+
+        assertTrue(result.contains("pack's full"));
+        assertEquals(price, game.player().gold());
+        assertTrue(game.shop().stock().contains(armor));
+        assertFalse(inventory.contains(armor));
+    }
+
+    @Test
+    void fullPackStillAllowsPotionThatStacksWithAnExistingPotion() {
+        GameSession game = newGame();
+        Potion stockedPotion = (Potion) game.shop().stock().get(0);
+        int price = Shop.buyPrice(stockedPotion);
+        Inventory inventory = game.player().inventory();
+        game.player().addGold(price);
+        while (!inventory.isFull()) {
+            assertTrue(inventory.add(new Weapon(Weapon.Kind.DAGGER, 0, true)));
+        }
+        inventory.remove(inventory.get(inventory.size() - 1), 1);
+        Potion existingPotion = new Potion(Potion.Kind.HEALING, 1);
+        assertTrue(inventory.add(existingPotion));
+        int healingQuantityBefore = inventory.ofType(Potion.class).stream()
+                .filter(potion -> potion.kind() == Potion.Kind.HEALING)
+                .mapToInt(Potion::quantity)
+                .sum();
+        game.openShop();
+
+        String result = game.buy(0);
+
+        assertTrue(result.contains("You buy"));
+        int healingQuantityAfter = inventory.ofType(Potion.class).stream()
+                .filter(potion -> potion.kind() == Potion.Kind.HEALING)
+                .mapToInt(Potion::quantity)
+                .sum();
+        assertEquals(healingQuantityBefore + 1, healingQuantityAfter);
+        assertEquals(0, game.player().gold());
+        assertFalse(game.shop().stock().contains(stockedPotion));
     }
 
     @Test
