@@ -1,24 +1,18 @@
 package edu.towson.cosc442.halls7800.ui;
 
-import edu.towson.cosc442.halls7800.effect.StatusEffect;
-import edu.towson.cosc442.halls7800.engine.Command;
 import edu.towson.cosc442.halls7800.engine.GamePhase;
 import edu.towson.cosc442.halls7800.entity.Monster;
-import edu.towson.cosc442.halls7800.engine.DropCommand;
 import edu.towson.cosc442.halls7800.engine.Examiner;
 import edu.towson.cosc442.halls7800.ui.audio.AudioPlayer;
 import edu.towson.cosc442.halls7800.ui.audio.Tune;
 import edu.towson.cosc442.halls7800.world.Direction;
 import edu.towson.cosc442.halls7800.world.Terrain;
-import edu.towson.cosc442.halls7800.engine.ThrowCommand;
-import edu.towson.cosc442.halls7800.engine.UseItemCommand;
 import edu.towson.cosc442.halls7800.entity.Player;
 import edu.towson.cosc442.halls7800.item.Inventory;
 import edu.towson.cosc442.halls7800.item.Item;
 import edu.towson.cosc442.halls7800.entity.Companion;
 import edu.towson.cosc442.halls7800.entity.Npc;
 import edu.towson.cosc442.halls7800.engine.RunStats;
-import edu.towson.cosc442.halls7800.progression.Experience;
 import edu.towson.cosc442.halls7800.progression.ScoreCalculator;
 import javafx.scene.Parent;
 import edu.towson.cosc442.halls7800.progression.Perk;
@@ -78,14 +72,13 @@ public class GameView extends BorderPane implements Screen {
     /** How much darker the edge of the player's sight is than the player's own tile. */
     private static final double LIGHT_FALLOFF = 0.45;
     private static final int LOG_LINES = 6;
-    private static final int MAX_LISTED_MONSTERS = 6;
     private static final double SIDE_WIDTH = 310;
     private static final String PANEL_STYLE = "-fx-background-color: #15141c;";
     private static final String TEXT_STYLE = "-fx-text-fill: #f4f4f8;";
 
     private final GameSession session;
-    private final Listener listener;
     private final AudioPlayer audio;
+    private final GameViewController controller;
     private final Label soundLabel = label(11, false);
     private final Canvas canvas = new Canvas();
     private final Label floorLabel = label(14, true);
@@ -93,24 +86,6 @@ public class GameView extends BorderPane implements Screen {
     private final Label inventoryLabel = label(12, false);
     private final Label promptLabel = label(13, true);
     private final List<Label> logLines = new ArrayList<>();
-    private ItemAction pending = ItemAction.NONE;
-    private boolean showHelp;
-    private boolean showSymbols;
-    private boolean showJournal;
-    private Position lookCursor;
-    private boolean shopSelling;
-
-    /** An item command waiting for the player to choose a pack letter. */
-    private enum ItemAction {
-        NONE(""), USE("Use which item?"), DROP("Drop which item?"), THROW("Throw which item?");
-
-        private final String prompt;
-
-        ItemAction(String prompt) {
-            this.prompt = prompt;
-        }
-    }
-
     /**
      * @param session the game to display and control
      * @param listener receives requests to leave the game screen
@@ -118,8 +93,9 @@ public class GameView extends BorderPane implements Screen {
      */
     public GameView(GameSession session, Listener listener, AudioPlayer audio) {
         this.session = session;
-        this.listener = listener;
         this.audio = audio;
+        this.controller = new GameViewController(session, listener::quitToTitle, listener::runFinished,
+                audio::toggleMusic, audio::toggleSoundEffects, this::refresh);
         session.events().subscribe(audio::onEvent);
 
         Pane mapPane = new Pane(canvas);
@@ -175,171 +151,12 @@ public class GameView extends BorderPane implements Screen {
 
     @Override
     public void keyPressed(KeyCode code) {
-        if (handleFinishedRunKey(code)) {
-            return;
-        }
-        if (handleShopKey(code)) {
-            return;
-        }
-        if (handlePerkChoiceKey(code)) {
-            return;
-        }
-        if (handleLookKey(code)) {
-            return;
-        }
-        if (handlePendingItemKey(code)) {
-            return;
-        }
-        if (handleEscape(code)) {
-            return;
-        }
-        handlePrimaryKey(code);
-    }
-
-    private boolean handleFinishedRunKey(KeyCode code) {
-        if (session.phase() == GamePhase.PLAYING) {
-            return false;
-        }
-        if (code == KeyCode.ENTER || code == KeyCode.ESCAPE) {
-            listener.runFinished(session);
-        }
-        return true;
-    }
-
-    private boolean handleShopKey(KeyCode code) {
-        if (!session.isShopOpen()) {
-            return false;
-        }
-        onShopKey(code);
-        return true;
-    }
-
-    private boolean handlePerkChoiceKey(KeyCode code) {
-        List<Perk> offered = session.player().perkChoices();
-        if (offered.isEmpty()) {
-            return false;
-        }
-        int choice = switch (code) {
-            case DIGIT1, NUMPAD1 -> 0;
-            case DIGIT2, NUMPAD2 -> 1;
-            case DIGIT3, NUMPAD3 -> 2;
-            default -> -1;
-        };
-        if (choice >= 0 && choice < offered.size()) {
-            session.choosePerk(offered.get(choice));
-        }
-        refresh();
-        return true;
-    }
-
-    private boolean handleLookKey(KeyCode code) {
-        if (lookCursor == null) {
-            return false;
-        }
-        Direction direction = InputMapper.directionFor(code);
-        if (direction != null) {
-            Position next = lookCursor.step(direction);
-            if (session.currentFloor().isInBounds(next)) {
-                lookCursor = next;
-            }
-        } else if (code == KeyCode.ESCAPE || code == KeyCode.L) {
-            lookCursor = null;
-        }
-        refresh();
-        return true;
-    }
-
-    private boolean handlePendingItemKey(KeyCode code) {
-        if (pending == ItemAction.NONE) {
-            return false;
-        }
-        if (code.isLetterKey()) {
-            int slot = Inventory.indexFor(code.getChar().charAt(0));
-            ItemAction action = pending;
-            pending = ItemAction.NONE;
-            submit(switch (action) {
-                case USE -> new UseItemCommand(slot);
-                case DROP -> new DropCommand(slot);
-                case THROW -> new ThrowCommand(slot);
-                default -> null;
-            });
-        } else if (code == KeyCode.ESCAPE) {
-            pending = ItemAction.NONE;
-        }
-        refresh();
-        return true;
-    }
-
-    private boolean handleEscape(KeyCode code) {
-        if (code != KeyCode.ESCAPE) {
-            return false;
-        }
-        if (showHelp || showJournal) {
-            showHelp = false;
-            showJournal = false;
-            refresh();
-        } else {
-            listener.quitToTitle(session);
-        }
-        return true;
-    }
-
-    private void handlePrimaryKey(KeyCode code) {
-        switch (code) {
-            case U -> pending = ItemAction.USE;
-            case R -> pending = ItemAction.DROP;
-            case T -> pending = ItemAction.THROW;
-            case F1 -> showHelp = !showHelp;
-            case TAB -> showSymbols = showHelp ? !showSymbols : showSymbols;
-            case J -> showJournal = !showJournal;
-            case M -> audio.toggleMusic();
-            case N -> audio.toggleSoundEffects();
-            case L -> lookCursor = session.player().position();
-            default -> {
-                submit(InputMapper.fromKey(code));
-                return;
-            }
-        }
-        refresh();
-    }
-
-    private void onShopKey(KeyCode code) {
-        if (code == KeyCode.ESCAPE) {
-            session.closeShop();
-            shopSelling = false;
-        } else if (code == KeyCode.TAB) {
-            shopSelling = !shopSelling;
-        } else if (code.isLetterKey()) {
-            int index = Inventory.indexFor(code.getChar().charAt(0));
-            if (shopSelling) {
-                session.sell(index);
-            } else {
-                session.buy(index);
-            }
-        }
-        refresh();
+        controller.keyPressed(code);
     }
 
     @Override
     public void keyTyped(String character) {
-        if (session.isShopOpen() || session.phase() != GamePhase.PLAYING) {
-            return;
-        }
-        if ("?".equals(character)) {
-            showHelp = !showHelp;
-            refresh();
-            return;
-        }
-        if (pending == ItemAction.NONE) {
-            submit(InputMapper.fromTyped(character));
-        }
-    }
-
-    private void submit(Command command) {
-        if (command != null) {
-            session.submit(command);
-            refresh();
-        }
+        controller.keyTyped(character);
     }
 
     /** Redraws the whole screen from the current game state. */
@@ -347,9 +164,9 @@ public class GameView extends BorderPane implements Screen {
         audio.playMusic(Tune.forSession(session));
         updateSoundLabel();
         FloorView floor = session.currentFloor();
-        floorLabel.setText(floor.name() + "\nDepth " + floor.depth() + " of " + session.deepestDepth());
+        floorLabel.setText(GameStatusFormatter.floorText(session, floor));
         Player player = session.player();
-        statusLabel.setText(statusText(player, floor));
+        statusLabel.setText(GameStatusFormatter.statusText(session, player, floor));
         inventoryLabel.setText(inventoryText(player));
         updatePromptLabel();
         updateMessageLog();
@@ -366,60 +183,13 @@ public class GameView extends BorderPane implements Screen {
         soundLabel.setText("Music " + music + " (M)   Sound " + sound + " (N)");
     }
 
-    private String statusText(Player player, FloorView floor) {
-        int nextLevel = Math.min(player.level() + 1, Experience.MAX_LEVEL);
-        StringBuilder status = new StringBuilder(player.name())
-                .append("\nLevel   ").append(player.level())
-                .append("\nHP      ").append(player.hp()).append(" / ").append(player.maxHp())
-                .append("\nXP      ").append(player.experience()).append(" / ")
-                .append(Experience.thresholdFor(nextLevel))
-                .append("\nGold    ").append(player.gold())
-                .append("\nAttack  ").append(player.meleeAttack().minDamage()).append('-')
-                .append(player.meleeAttack().maxDamage()).append("  Armor ").append(player.armor())
-                .append("\nKills   ").append(player.kills());
-        appendCompanionStatus(status);
-        status.append("\nTurn    ").append(session.turn())
-                .append("\nSeed    ").append(session.seed());
-        if (player.hunger() != Player.Hunger.FED) {
-            status.append("\n* ").append(player.hunger().name().charAt(0))
-                    .append(player.hunger().name().substring(1).toLowerCase());
-        }
-        for (StatusEffect effect : player.effects().active()) {
-            status.append("\n* ").append(effect.type().displayName()).append(" (").append(effect.remaining()).append(')');
-        }
-        List<Monster> seen = session.monsters().stream().filter(m -> floor.isVisible(m.position())).toList();
-        appendVisibleMonsters(status, seen);
-        return status.toString();
-    }
-
-    private void appendCompanionStatus(StringBuilder status) {
-        Companion companion = session.companion();
-        if (companion != null) {
-            status.append("\nDoc     ").append(companion.hp()).append(" / ").append(companion.maxHp());
-        } else if (session.isCompanionResting()) {
-            status.append("\nDoc     resting in the Atrium");
-        }
-    }
-
-    private void appendVisibleMonsters(StringBuilder status, List<Monster> seen) {
-        if (seen.isEmpty()) {
-            return;
-        }
-        status.append("\n\nIn view:");
-        for (Monster monster : seen.subList(0, Math.min(seen.size(), MAX_LISTED_MONSTERS))) {
-            status.append("\n").append(monster.type().glyph()).append(' ').append(monster.name())
-                    .append(monster.isAsleep() ? " (asleep)" : " " + monster.hp() + "/" + monster.maxHp());
-        }
-        if (seen.size() > MAX_LISTED_MONSTERS) {
-            status.append("\n...and ").append(seen.size() - MAX_LISTED_MONSTERS).append(" more");
-        }
-    }
-
     private void updatePromptLabel() {
+        Position lookCursor = controller.lookCursor();
         if (lookCursor != null) {
             promptLabel.setText("Examine: " + Examiner.describe(session, lookCursor) + "   (move to look, L or Esc to stop)");
         } else {
-            promptLabel.setText(pending == ItemAction.NONE ? "" : pending.prompt + " (letter, Esc to cancel)");
+            String pendingPrompt = controller.pendingPrompt();
+            promptLabel.setText(pendingPrompt.isEmpty() ? "" : pendingPrompt + " (letter, Esc to cancel)");
         }
     }
 
@@ -536,6 +306,7 @@ public class GameView extends BorderPane implements Screen {
     }
 
     private void drawLookCursor(MapFrame frame) {
+        Position lookCursor = controller.lookCursor();
         if (lookCursor != null) {
             frame.graphics().setStroke(Color.web("#f2c14e"));
             frame.graphics().setLineWidth(2);
@@ -552,9 +323,9 @@ public class GameView extends BorderPane implements Screen {
             drawShop(g, width, height);
         } else if (!session.player().perkChoices().isEmpty() && session.phase() == GamePhase.PLAYING) {
             drawPerks(g, width, height);
-        } else if (showJournal) {
+        } else if (controller.showJournal()) {
             drawJournal(g, width, height);
-        } else if (showHelp) {
+        } else if (controller.showHelp()) {
             drawHelp(g, width, height);
         }
     }
@@ -630,7 +401,7 @@ public class GameView extends BorderPane implements Screen {
     }
 
     private void drawHelp(GraphicsContext g, double width, double height) {
-        if (showSymbols) {
+        if (controller.showSymbols()) {
             SymbolLegend.draw(g, width, height);
         } else {
             drawPanel(g, width, height, "CONTROLS   (Tab: symbols, Esc: close)",
@@ -670,7 +441,7 @@ public class GameView extends BorderPane implements Screen {
         List<String> lines = new ArrayList<>();
         lines.add("Your gold: " + session.player().gold());
         lines.add("");
-        if (shopSelling) {
+        if (controller.shopSelling()) {
             List<Item> pack = session.player().inventory().items();
             for (int i = 0; i < pack.size(); i++) {
                 Item item = pack.get(i);
@@ -683,7 +454,7 @@ public class GameView extends BorderPane implements Screen {
                 lines.add(Inventory.letterFor(i) + ")  " + Shop.label(item) + "   " + Shop.buyPrice(item) + " gold");
             }
         }
-        String title = "CONOVER'S CURIO & CIRCUIT  -  " + (shopSelling ? "SELLING" : "BUYING")
+        String title = "CONOVER'S CURIO & CIRCUIT  -  " + (controller.shopSelling() ? "SELLING" : "BUYING")
                 + "  (letter, Tab to switch, Esc to leave)";
         drawPanel(g, width, height, title, lines);
     }
