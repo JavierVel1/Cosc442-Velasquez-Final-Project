@@ -39,8 +39,22 @@ class CommandCodecTest {
     @Test
     void malformedCommandTokensAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> CommandCodec.decode("M:UP"));
+        assertThrows(IllegalArgumentException.class, () -> CommandCodec.decode("M"));
+        assertThrows(IllegalArgumentException.class, () -> CommandCodec.decode("X"));
         assertThrows(IllegalArgumentException.class, () -> CommandCodec.decode("U:abc"));
         assertThrows(IllegalArgumentException.class, () -> CommandCodec.decode("unknown"));
+        assertThrows(IllegalArgumentException.class, () -> CommandCodec.decode(null));
+    }
+
+    @Test
+    void malformedMenuTokensAreRejectedWithoutLeakingParsingExceptions() {
+        GameSession game = new GameSession(1L,
+                new FixedFloorSource().add("Room", "#####", "#@..#", "#####"), "Tester");
+
+        assertThrows(IllegalArgumentException.class, () -> CommandCodec.apply(game, "BUY"));
+        assertThrows(IllegalArgumentException.class, () -> CommandCodec.apply(game, "SELL"));
+        assertThrows(IllegalArgumentException.class, () -> CommandCodec.apply(game, "PERK"));
+        assertThrows(IllegalArgumentException.class, () -> CommandCodec.apply(game, null));
     }
 
     @Test

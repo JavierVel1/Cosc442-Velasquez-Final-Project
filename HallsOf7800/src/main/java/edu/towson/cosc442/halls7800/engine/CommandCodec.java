@@ -28,24 +28,28 @@ public final class CommandCodec {
      * @throws IllegalArgumentException if the token is malformed
      */
     public static Command decode(String token) {
+        if (token == null) {
+            throw new IllegalArgumentException("Malformed token 'null'");
+        }
         String[] parts = token.trim().split(":", 2);
         String code = parts[0];
         String arg = parts.length > 1 ? parts[1] : null;
         try {
             return switch (code) {
-                case "M" -> new MoveCommand(Direction.valueOf(arg));
+                case "M" -> new MoveCommand(Direction.valueOf(requiredArgument(token, arg)));
                 case "W" -> new WaitCommand();
                 case "F" -> new SearchCommand();
                 case "G" -> new PickUpCommand();
                 case "S" -> "D".equals(arg) ? StairsCommand.descend() : StairsCommand.ascend();
-                case "X" -> new CloseDoorCommand("*".equals(arg) ? null : Direction.valueOf(arg));
+                case "X" -> new CloseDoorCommand("*".equals(arg) ? null
+                        : Direction.valueOf(requiredArgument(token, arg)));
                 case "R" -> new DropCommand(Integer.parseInt(arg));
                 case "U" -> new UseItemCommand(Integer.parseInt(arg));
                 case "T" -> new ThrowCommand(Integer.parseInt(arg));
                 case "BUY", "SELL", "PERK", "SHOP" -> null;
                 default -> throw new IllegalArgumentException("Unknown token '" + token + "'");
             };
-        } catch (NullPointerException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Malformed token '" + token + "'", e);
         }
     }
@@ -65,11 +69,22 @@ public final class CommandCodec {
         }
         String[] parts = token.trim().split(":", 2);
         switch (parts[0]) {
-            case "BUY" -> session.buy(Integer.parseInt(parts[1]));
-            case "SELL" -> session.sell(Integer.parseInt(parts[1]));
-            case "PERK" -> session.choosePerk(Perk.valueOf(parts[1]));
+            case "BUY" -> session.buy(Integer.parseInt(requiredArgument(token, parts)));
+            case "SELL" -> session.sell(Integer.parseInt(requiredArgument(token, parts)));
+            case "PERK" -> session.choosePerk(Perk.valueOf(requiredArgument(token, parts)));
             case "SHOP" -> session.closeShop();
             default -> throw new IllegalArgumentException("Unknown token '" + token + "'");
         }
+    }
+
+    private static String requiredArgument(String token, String[] parts) {
+        return requiredArgument(token, parts.length > 1 ? parts[1] : null);
+    }
+
+    private static String requiredArgument(String token, String argument) {
+        if (argument == null || argument.isEmpty()) {
+            throw new IllegalArgumentException("Malformed token '" + token + "'");
+        }
+        return argument;
     }
 }
