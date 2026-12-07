@@ -34,20 +34,59 @@ class WeightedTablePropertiesTest {
     }
 
     @Test
-    void removingAChoicePreservesAllOtherWeightsAndTheOriginalTable() {
+    void removingAnyChoicePreservesTheOtherWeightsAndOriginalTable() {
         qt().withFixedSeed(42)
-                .forAll(integers().between(0, 1000),
+                .forAll(integers().between(0, 2),
+                        integers().between(0, 1000),
                         integers().between(0, 1000),
                         integers().between(0, 1000))
-                .check((firstWeight, secondWeight, thirdWeight) -> {
+                .check((excluded, firstWeight, secondWeight, thirdWeight) -> {
                     WeightedTable<Integer> original = table(
                             firstWeight, secondWeight, thirdWeight);
-                    WeightedTable<Integer> filtered = original.without(1);
+                    WeightedTable<Integer> filtered = original.without(excluded);
+                    int expectedTotal = (excluded == 0 ? 0 : firstWeight)
+                            + (excluded == 1 ? 0 : secondWeight)
+                            + (excluded == 2 ? 0 : thirdWeight);
+                    List<Integer> expectedItems = new ArrayList<>();
+                    for (int item = 0; item < 3; item++) {
+                        int weight = item == 0 ? firstWeight
+                                : item == 1 ? secondWeight : thirdWeight;
+                        if (item != excluded && weight > 0) {
+                            expectedItems.add(item);
+                        }
+                    }
 
-                    return filtered.totalWeight() == firstWeight + thirdWeight
-                            && filtered.weightOf(1) == 0
+                    return filtered.totalWeight() == expectedTotal
+                            && filtered.items().equals(expectedItems)
+                            && filtered.weightOf(0) == (excluded == 0 ? 0 : firstWeight)
+                            && filtered.weightOf(1) == (excluded == 1 ? 0 : secondWeight)
+                            && filtered.weightOf(2) == (excluded == 2 ? 0 : thirdWeight)
                             && original.totalWeight() == firstWeight + secondWeight + thirdWeight
-                            && original.weightOf(1) == secondWeight;
+                            && original.weightOf(0) == firstWeight
+                            && original.weightOf(1) == secondWeight
+                            && original.weightOf(2) == thirdWeight;
+                });
+    }
+
+    @Test
+    void eachChoiceIsSelectedExactlyItsWeightAcrossAllPossibleRolls() {
+        qt().withFixedSeed(42)
+                .forAll(integers().between(1, 20),
+                        integers().between(0, 20),
+                        integers().between(0, 20))
+                .check((firstWeight, secondWeight, thirdWeight) -> {
+                    WeightedTable<Integer> table = table(
+                            firstWeight, secondWeight, thirdWeight);
+                    int[] selections = new int[3];
+
+                    for (int roll = 0; roll < table.totalWeight(); roll++) {
+                        int selected = table.pick(new ScriptedRng(roll));
+                        selections[selected]++;
+                    }
+
+                    return selections[0] == firstWeight
+                            && selections[1] == secondWeight
+                            && selections[2] == thirdWeight;
                 });
     }
 
