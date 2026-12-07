@@ -9,6 +9,7 @@ import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.entity.Monster;
 import edu.towson.cosc442.halls7800.entity.MonsterType;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
+import edu.towson.cosc442.halls7800.gen.TrapPlacer;
 import edu.towson.cosc442.halls7800.util.RandomStream;
 import edu.towson.cosc442.halls7800.util.ScriptedRng;
 import edu.towson.cosc442.halls7800.world.Position;
@@ -93,6 +94,29 @@ class TrapsTest {
         assertEquals(1, game.depth());
         assertEquals(hp - 3, game.player().hp());
         assertEquals(game.floor().entrance(), game.player().position());
+    }
+
+    @Test
+    void trapdoorsAreExcludedFromGuardianFloors() {
+        assertEquals(0, TrapPlacer.tableFor(3).weightOf(Trap.Type.TRAPDOOR));
+        assertEquals(0, TrapPlacer.tableFor(6).weightOf(Trap.Type.TRAPDOOR));
+    }
+
+    @Test
+    void trapdoorCannotTakePlayerPastLivingGuardian() {
+        FixedFloorSource floors = new FixedFloorSource();
+        for (int depth = 0; depth <= 5; depth++) {
+            floors.add("Floor " + depth, "#######", "#@....#", "#######");
+        }
+        GameSession game = new GameSession(1L, floors, "Tester");
+        game.changeFloor(3);
+        game.addMonster(new Monster(MonsterType.SPAGHETTI_HYDRA, new Position(5, 1), false));
+        int hp = game.player().hp();
+
+        Traps.trigger(game, new Trap(Trap.Type.TRAPDOOR, true));
+
+        assertEquals(3, game.depth());
+        assertEquals(hp - 3, game.player().hp());
     }
 
     @Test

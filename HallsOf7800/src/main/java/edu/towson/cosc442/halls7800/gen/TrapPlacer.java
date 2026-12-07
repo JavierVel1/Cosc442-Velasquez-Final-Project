@@ -35,6 +35,7 @@ public class TrapPlacer {
      * @return trap types weighted for that depth
      */
     public static WeightedTable<Trap.Type> tableFor(int depth) {
+        boolean bossHere = ResidentPlacer.bossFor(depth) != null;
         boolean bossBelow = ResidentPlacer.bossFor(depth + 1) != null;
         return new WeightedTable<Trap.Type>()
                 .add(Trap.Type.SPIKE, 30)
@@ -42,7 +43,7 @@ public class TrapPlacer {
                 .add(Trap.Type.FLAME_VENT, depth >= 4 ? 15 : 0)
                 .add(Trap.Type.ALARM, 10)
                 .add(Trap.Type.TELEPORTER, depth >= 3 ? 10 : 0)
-                .add(Trap.Type.TRAPDOOR, !bossBelow && depth < GameRules.FINAL_DEPTH - 1 ? 8 : 0)
+                .add(Trap.Type.TRAPDOOR, !bossHere && !bossBelow && depth < GameRules.FINAL_DEPTH - 1 ? 8 : 0)
                 .add(Trap.Type.SNARE, 10);
     }
 
