@@ -8,8 +8,10 @@ import edu.towson.cosc442.halls7800.engine.MoveCommand;
 import edu.towson.cosc442.halls7800.engine.SearchCommand;
 import edu.towson.cosc442.halls7800.engine.WaitCommand;
 import edu.towson.cosc442.halls7800.effect.EffectType;
+import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
 import edu.towson.cosc442.halls7800.gen.GameFactory;
 import edu.towson.cosc442.halls7800.world.Direction;
+import edu.towson.cosc442.halls7800.world.Position;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -33,14 +35,18 @@ class ReplayRunnerTest {
     }
 
     @Test
-    void recordsACommandThatConsumesATurnWhileStunned() {
-        GameSession game = GameFactory.newGame(2024L, "Ada", Difficulty.GRADUATE);
+    void recordsButDoesNotExecuteACommandThatConsumesATurnWhileStunned() {
+        GameSession game = new GameSession(2024L,
+                new FixedFloorSource().add("Test Room",
+                        "#########", "#@......#", "#########"), "Ada");
         game.player().applyEffect(EffectType.STUNNED, 2, 0);
+        Position start = game.player().position();
 
-        game.submit(new WaitCommand());
+        game.submit(new MoveCommand(Direction.EAST));
 
         RunRecord saved = RunRecord.parse(RunRecord.of(game).toText());
         assertEquals(1, game.turn());
-        assertEquals(List.of(new WaitCommand().encode()), saved.actions());
+        assertEquals(start, game.player().position());
+        assertEquals(List.of(new MoveCommand(Direction.EAST).encode()), saved.actions());
     }
 }

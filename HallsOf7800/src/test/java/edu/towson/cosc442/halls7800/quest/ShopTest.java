@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import edu.towson.cosc442.halls7800.engine.GameSession;
 import edu.towson.cosc442.halls7800.gen.FixedFloorSource;
 import edu.towson.cosc442.halls7800.item.Armor;
+import edu.towson.cosc442.halls7800.item.EquippableItem;
 import edu.towson.cosc442.halls7800.item.Food;
 import edu.towson.cosc442.halls7800.item.Inventory;
 import edu.towson.cosc442.halls7800.item.Potion;
@@ -47,6 +48,19 @@ class ShopTest {
         assertTrue(game.player().inventory().ofType(Scroll.class).stream()
                 .anyMatch(scroll -> scroll.kind() == Scroll.Kind.INTROSPECTION));
         assertTrue(game.identification().isKnown(Scroll.Kind.INTROSPECTION));
+    }
+
+    @Test
+    void stockedEquipmentIsRevealedAndNeverCursed() {
+        for (long seed = 0; seed < 100; seed++) {
+            GameSession game = new GameSession(seed,
+                    new FixedFloorSource().add("Atrium", "#####", "#@..#", "#####"), "Tester");
+            EquippableItem weapon = (EquippableItem) game.shop().stock().get(9);
+            EquippableItem armor = (EquippableItem) game.shop().stock().get(10);
+
+            assertTrue(weapon.isKnown() && !weapon.isCursed(), "weapon, seed " + seed);
+            assertTrue(armor.isKnown() && !armor.isCursed(), "armor, seed " + seed);
+        }
     }
 
     @Test

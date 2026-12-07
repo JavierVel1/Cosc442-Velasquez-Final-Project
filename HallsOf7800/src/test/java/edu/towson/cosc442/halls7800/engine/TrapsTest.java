@@ -97,9 +97,11 @@ class TrapsTest {
     }
 
     @Test
-    void trapdoorsAreExcludedFromGuardianFloors() {
-        assertEquals(0, TrapPlacer.tableFor(3).weightOf(Trap.Type.TRAPDOOR));
-        assertEquals(0, TrapPlacer.tableFor(6).weightOf(Trap.Type.TRAPDOOR));
+    void trapdoorsAreExcludedFromGuardianFloorsAndTheFloorsBeforeThem() {
+        for (int depth : new int[] {2, 3, 5, 6, 8, 9}) {
+            assertEquals(0, TrapPlacer.tableFor(depth).weightOf(Trap.Type.TRAPDOOR),
+                    "depth " + depth);
+        }
     }
 
     @Test
