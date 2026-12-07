@@ -7,8 +7,10 @@ import edu.towson.cosc442.halls7800.engine.GameSession;
 import edu.towson.cosc442.halls7800.engine.MoveCommand;
 import edu.towson.cosc442.halls7800.engine.SearchCommand;
 import edu.towson.cosc442.halls7800.engine.WaitCommand;
+import edu.towson.cosc442.halls7800.effect.EffectType;
 import edu.towson.cosc442.halls7800.gen.GameFactory;
 import edu.towson.cosc442.halls7800.world.Direction;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ReplayRunnerTest {
@@ -28,5 +30,17 @@ class ReplayRunnerTest {
         assertEquals(original.turn(), restored.turn());
         assertEquals(original.player().position(), restored.player().position());
         assertEquals(original.render(), restored.render());
+    }
+
+    @Test
+    void recordsACommandThatConsumesATurnWhileStunned() {
+        GameSession game = GameFactory.newGame(2024L, "Ada", Difficulty.GRADUATE);
+        game.player().applyEffect(EffectType.STUNNED, 2, 0);
+
+        game.submit(new WaitCommand());
+
+        RunRecord saved = RunRecord.parse(RunRecord.of(game).toText());
+        assertEquals(1, game.turn());
+        assertEquals(List.of(new WaitCommand().encode()), saved.actions());
     }
 }
