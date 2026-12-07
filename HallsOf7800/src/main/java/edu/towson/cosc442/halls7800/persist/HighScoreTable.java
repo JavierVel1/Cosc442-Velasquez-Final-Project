@@ -71,7 +71,12 @@ public class HighScoreTable {
     public int add(Entry entry) {
         entries.add(entry);
         entries.sort(ORDER);
-        int index = entries.indexOf(entry);
+        int index = -1;
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i) == entry) {
+                index = i;
+            }
+        }
         while (entries.size() > CAPACITY) {
             entries.remove(entries.size() - 1);
         }

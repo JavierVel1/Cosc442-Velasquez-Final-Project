@@ -2,6 +2,7 @@ package edu.towson.cosc442.halls7800.persist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.towson.cosc442.halls7800.engine.Difficulty;
@@ -50,6 +51,21 @@ class HighScoreTableTest {
         assertTrue(table.qualifies(2));
         assertEquals(0, table.add(entry("Too low", 0)));
         assertEquals(10, table.entries().size());
+    }
+
+    @Test
+    void duplicateOfLastEntryDoesNotReportANewHighScore() {
+        HighScoreTable table = new HighScoreTable();
+        for (int score = 1; score <= 10; score++) {
+            table.add(entry("Run " + score, score));
+        }
+        HighScoreTable.Entry existingLastEntry = table.entries().get(9);
+
+        int rank = table.add(entry("Run 1", 1));
+
+        assertEquals(0, rank);
+        assertEquals(10, table.entries().size());
+        assertSame(existingLastEntry, table.entries().get(9));
     }
 
     @Test
