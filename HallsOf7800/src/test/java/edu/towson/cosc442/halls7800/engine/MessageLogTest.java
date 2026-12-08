@@ -62,4 +62,21 @@ class MessageLogTest {
         assertEquals("second", log.recent(2).get(0).text());
         assertEquals(0, log.recent(0).size());
     }
+
+    @Test
+    void capacityOneStaysBoundedWhenMessagesRepeatOrChange() {
+        MessageLog log = new MessageLog(1);
+        log.add(1, "same");
+        log.add(1, "same");
+        log.add(1, "same");
+
+        assertEquals(1, log.size());
+        assertEquals(3, log.all().get(0).repeats());
+
+        log.add(2, "next");
+
+        assertEquals(1, log.size());
+        assertEquals("next", log.lastText());
+        assertEquals(1, log.all().get(0).repeats());
+    }
 }

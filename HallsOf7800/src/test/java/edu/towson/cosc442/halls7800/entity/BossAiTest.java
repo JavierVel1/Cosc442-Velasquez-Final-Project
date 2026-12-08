@@ -78,6 +78,21 @@ class BossAiTest {
         assertTrue(boss.effects().has(EffectType.HASTED));
     }
 
+    @Test
+    void registrarAtOneHpProcessesAllRemainingPhasesOnlyOnce() {
+        GameSession game = game();
+        Monster boss = addBoss(game, MonsterType.HOLLOW_REGISTRAR);
+        boss.takeDamage(boss.maxHp() - 1);
+
+        BossAi.checkPhases(boss, game);
+        BossAi.checkPhases(boss, game);
+
+        assertEquals(1, boss.hp());
+        assertEquals(3, boss.bossPhase());
+        assertEquals(4, game.monsters().size() - 1);
+        assertTrue(boss.effects().has(EffectType.HASTED));
+    }
+
     private static Monster addBoss(GameSession game, MonsterType type) {
         Monster boss = new Monster(type, new Position(7, 3), false);
         game.addMonster(boss);
