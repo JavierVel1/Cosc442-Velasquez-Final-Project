@@ -22,8 +22,7 @@ final class GameStatusFormatter {
 
     static String statusText(GameSession session, Player player, FloorView floor) {
         int nextLevel = Math.min(player.level() + 1, Experience.MAX_LEVEL);
-        StringBuilder status = new StringBuilder(player.name())
-                .append("\nLevel   ").append(player.level())
+        StringBuilder status = new StringBuilder("Level   ").append(player.level())
                 .append("\nHP      ").append(player.hp()).append(" / ").append(player.maxHp())
                 .append("\nXP      ").append(player.experience()).append(" / ")
                 .append(Experience.thresholdFor(nextLevel))
@@ -44,6 +43,10 @@ final class GameStatusFormatter {
         List<Monster> seen = session.monsters().stream().filter(m -> floor.isVisible(m.position())).toList();
         appendVisibleMonsters(status, seen);
         return status.toString();
+    }
+
+    static boolean isOrangePlayerName(String name) {
+        return "Note".equals(name);
     }
 
     private static void appendCompanionStatus(GameSession session, StringBuilder status) {

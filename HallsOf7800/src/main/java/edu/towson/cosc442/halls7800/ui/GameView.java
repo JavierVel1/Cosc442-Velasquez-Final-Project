@@ -75,6 +75,7 @@ public class GameView extends BorderPane implements Screen {
     private static final double SIDE_WIDTH = 310;
     private static final String PANEL_STYLE = "-fx-background-color: #15141c;";
     private static final String TEXT_STYLE = "-fx-text-fill: #f4f4f8;";
+    private static final String ORANGE_TEXT_STYLE = "-fx-text-fill: orange;";
 
     private final GameSession session;
     private final AudioPlayer audio;
@@ -82,6 +83,7 @@ public class GameView extends BorderPane implements Screen {
     private final Label soundLabel = label(11, false);
     private final Canvas canvas = new Canvas();
     private final Label floorLabel = label(14, true);
+    private final Label playerNameLabel = label(13, false);
     private final Label statusLabel = label(13, false);
     private final Label inventoryLabel = label(12, false);
     private final Label promptLabel = label(13, true);
@@ -110,10 +112,12 @@ public class GameView extends BorderPane implements Screen {
         title.setText("THE HALLS OF 7800");
         Label hint = label(11, false);
         hint.setText("Press ? for help");
-        VBox side = new VBox(10, title, floorLabel, statusLabel, inventoryLabel, hint, soundLabel);
+        VBox playerStatus = new VBox(0, playerNameLabel, statusLabel);
+        playerStatus.setMaxWidth(SIDE_WIDTH - 40);
+        VBox side = new VBox(10, title, floorLabel, playerStatus, inventoryLabel, hint, soundLabel);
         side.setPadding(new Insets(12));
         side.setStyle(PANEL_STYLE);
-        for (Label l : List.of(floorLabel, statusLabel, inventoryLabel)) {
+        for (Label l : List.of(floorLabel, playerNameLabel, statusLabel, inventoryLabel)) {
             l.setWrapText(true);
             l.setMaxWidth(SIDE_WIDTH - 40);
         }
@@ -166,6 +170,9 @@ public class GameView extends BorderPane implements Screen {
         FloorView floor = session.currentFloor();
         floorLabel.setText(GameStatusFormatter.floorText(session, floor));
         Player player = session.player();
+        playerNameLabel.setText(player.name());
+        playerNameLabel.setStyle(GameStatusFormatter.isOrangePlayerName(player.name())
+                ? ORANGE_TEXT_STYLE : TEXT_STYLE);
         statusLabel.setText(GameStatusFormatter.statusText(session, player, floor));
         inventoryLabel.setText(inventoryText(player));
         updatePromptLabel();

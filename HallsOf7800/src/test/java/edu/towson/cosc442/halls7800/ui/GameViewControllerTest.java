@@ -79,9 +79,18 @@ class GameViewControllerTest {
         String statusText = GameStatusFormatter.statusText(game, game.player(), game.currentFloor());
 
         assertTrue(floorText.startsWith("Test Room\nDepth 0 of "));
-        assertTrue(statusText.contains("Tester"));
+        assertTrue(statusText.startsWith("Level   1"));
+        assertFalse(statusText.contains("Tester"));
         assertTrue(statusText.contains("\nTurn    "));
         assertTrue(statusText.contains("\nSeed    12"));
+    }
+
+    @Test
+    void onlyTheExactNoteNameIsMarkedForOrangeDisplay() {
+        assertTrue(GameStatusFormatter.isOrangePlayerName("Note"));
+        assertFalse(GameStatusFormatter.isOrangePlayerName("note"));
+        assertFalse(GameStatusFormatter.isOrangePlayerName("Noteworthy"));
+        assertFalse(GameStatusFormatter.isOrangePlayerName("Adventurer"));
     }
 
     private static GameSession newGame() {
