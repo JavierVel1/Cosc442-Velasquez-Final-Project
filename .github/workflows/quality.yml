@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      security-events: write
 
     defaults:
       run:
@@ -38,6 +39,18 @@ jobs:
 
       - name: Run SpotBugs static analysis
         run: ./mvnw spotbugs:spotbugs
+
+      - name: Normalize SpotBugs SARIF source paths
+        run: |
+          jq 'walk(if type == "object" and has("uri") and (.uri | type == "string") and (.uri | startswith("src/")) then .uri = ("HallsOf7800/" + .uri) else . end)' \
+            target/spotbugsSarif.json > target/spotbugsSarif-repo.json
+
+      - name: Upload SpotBugs SARIF to Code Scanning
+        if: success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: HallsOf7800/target/spotbugsSarif-repo.json
+          category: spotbugs
 
       - name: Upload SpotBugs report
         if: always()
